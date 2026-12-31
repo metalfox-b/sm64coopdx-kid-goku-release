@@ -44,6 +44,19 @@ GOKU_CHAR_ANIMS[CHAR_ANIM_WING_CAP_FLY] = function(m) return m.action == ACT_FLY
 GOKU_CHAR_ANIMS[CHAR_ANIM_FORWARD_SPINNING_FLIP] = function(m) return m.action == ACT_FLYING and "goku_nimbus_board" or SPIN_SLOT end
 GOKU_CHAR_ANIMS[CHAR_ANIM_TRIPLE_JUMP_FLY] = "goku_nimbus_call"
 
+for _, slot in ipairs({CHAR_ANIM_START_HANDSTAND, CHAR_ANIM_HANDSTAND_IDLE, CHAR_ANIM_RETURN_FROM_HANDSTAND}) do
+    local name = GOKU_SLOT_ANIMS[slot]
+    GOKU_CHAR_ANIMS[slot] = function(m)
+        local o, pole = m.marioObj, m.usedObj
+        if pole and (m.action == ACT_TOP_OF_POLE or m.action == ACT_TOP_OF_POLE_TRANSITION)
+            and smlua_anim_util_get_current_animation_name(o) ~= name then
+            m.pos.y = pole.oPosY + o.oMarioPolePos + GOKU_CLIPS[name].lifts / 4
+            o.header.gfx.pos.y = m.pos.y
+        end
+        return name
+    end
+end
+
 local TRIPLE_LAND_SLOT = GOKU_SLOT_ANIMS[CHAR_ANIM_TRIPLE_JUMP_LAND]
 GOKU_CHAR_ANIMS[CHAR_ANIM_TRIPLE_JUMP_LAND] = function(m)
     return m.action == ACT_BACKFLIP_LAND_STOP and "goku_land_ready" or TRIPLE_LAND_SLOT

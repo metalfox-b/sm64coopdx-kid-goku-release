@@ -755,6 +755,65 @@ def pole_climb(t):
     return keys(*[(i / len(POLE_CLIMB_KEYS), q) for i, q in enumerate(POLE_CLIMB_KEYS)], loop=True)(t)
 
 
+POLE_TOP = 100 * 4 / SCALE
+HANDSTAND = {"root": POLE["root"], "pelvis": (182, 0, 0), "torso": (-28, 0, 0), "head": (-50, 0, 0),
+             "l_arm": (142, -20, 0), "r_arm": (142, -20, 0), "l_elbow": 8, "r_elbow": 8, "l_hand": (-30, 0), "r_hand": (-30, 0),
+             "l_hip": (-4, 8, -6), "r_hip": (24, 10, -6), "l_knee": 8, "r_knee": 74, "l_foot": 40, "r_foot": 40}
+
+
+def on_pole_top(p):
+    """The pose with his root where it stands the heels of his palms, side by side, on the pole's top."""
+    loc = local_rotations(p)
+    world, pos = {"Body": R0 @ BODY}, {"Body": Vector(), "Butt": Vector()}
+    for b in ORDER[1:12]:
+        par = PARENT[b]
+        if b != "Butt":
+            up, right, forward = REST[b]
+            pos[b] = pos[par] + world[par] @ Vector((up, forward, -right))
+        world[b] = world[par] @ loc[b]
+    palms = sum((pos[b] + world[b] @ Vector((0.10, 0, 0)) for b in ("Left Hand", "Right Hand")), Vector()) / 2
+    return {**p, "root": (-palms.x, POLE_TOP - palms.z, palms.y)}
+
+
+HANDSTAND_UP = flow(17, (0, POLE),
+    (3, {**POLE, "pelvis": (24, 0, 0), "torso": (12, 0, 0), "head": (-18, 0, 0), "l_arm": (96, -14, 20), "r_arm": (96, -14, 20),
+         "l_elbow": 60, "r_elbow": 60, "l_hand": (-20, 0), "r_hand": (-20, 0), "l_wrist": 0, "r_wrist": 0,
+         "l_hip": (96, 12, -8), "r_hip": (96, 12, -8), "l_knee": 104, "r_knee": 104}),
+    (7, {**HANDSTAND, "pelvis": (84, 0, 0), "torso": (20, 0, 0), "head": (-40, 0, 0), "l_arm": (104, -22, 0), "r_arm": (104, -22, 0),
+         "l_elbow": 34, "r_elbow": 34, "l_hip": (104, 10, -6), "r_hip": (104, 10, -6), "l_knee": 112, "r_knee": 112}),
+    (11, {**HANDSTAND, "pelvis": (144, 0, 0), "torso": (8, 0, 0), "head": (-38, 0, 0), "l_elbow": 22, "r_elbow": 22,
+          "l_hip": (70, 10, -6), "r_hip": (82, 10, -6), "l_knee": 84, "r_knee": 100}),
+    (16, HANDSTAND), lag={}, soft=.6)
+
+
+def handstand_up(t):
+    """From holding the trunk he takes hold of the top, tucks up over his hands and straightens into the handstand."""
+    p = HANDSTAND_UP(t)
+    held, top, w = p["root"], on_pole_top(p)["root"], smooth(min(1.0, t * 16 / 4))
+    return {**p, "root": tuple(a + (b - a) * w for a, b in zip(held, top))}
+
+
+def handstand_down(t):
+    """And back the way he came, to holding the trunk."""
+    return handstand_up(1 - t)
+
+
+def handstand(t):
+    """Balancing: he tips a little and his legs swing against it, one and then the other bending."""
+    a, b = math.sin(t * 2 * math.pi), 1 - math.cos(t * 2 * math.pi)
+    p = full(HANDSTAND)
+    return on_pole_top({**p, "pelvis": (182 + 3 * a, 0, 4 * a), "torso": (-28 - 3 * a, 0, -4 * a), "head": (-50 - 2 * b, 6 * a, 0),
+                        "l_hip": (-4 - 6 * a + 10 * b, 8, -6), "r_hip": (24 + 6 * a - 10 * b, 10, -6),
+                        "l_knee": 8 + 26 * b, "r_knee": 74 - 26 * b})
+
+
+HANDSTAND_JUMP = flow(36, (0, {**HANDSTAND, "root": (0, 0, 0)}),
+    (3, {**HANDSTAND, "root": (0, .3, 0), "pelvis": (212, 0, 0), "head": (-20, 0, 0), "l_hip": (30, 10, -6), "r_hip": (40, 10, -6)}),
+    (8, {**TUCK, "pelvis": (290, 0, 0)}), (12, {**TUCK, "pelvis": (350, 0, 0)}),
+    (17, {**JUMP_APEX, "pelvis": (360, -6, 0)}), (22, {**JUMP_DROP, "pelvis": (358, 3, 0)}),
+    (28, {**JUMP_REACH, "pelvis": (364, 0, 0)}), (35, {**JUMP_FLAIL_A, "pelvis": (362, 4, 0)}), soft=.6)
+
+
 GRABBED = {"root": (0, 0.12, -0.1), "pelvis": (-44, 0, 0), "torso": (-6, 0, 0), "head": (22, 0, 0),
            "l_arm": (152, 78, 0), "r_arm": (132, 78, 0), "l_elbow": 30, "r_elbow": 36,
            "l_hip": (58, 30, -10), "r_hip": (46, 30, -10), "l_knee": 72, "r_knee": 64, "l_foot": 30, "r_foot": 30}
@@ -1174,6 +1233,7 @@ S = {
     "dying": dying, "hang": pose(HANG), "climb": climb, "ledge_climb": ledge_climb, "swim": swim,
     "pole": pose(POLE), "pole_grab": glide(12, (0, POLE_REACH), (1, POLE)), "pole_climb": pole_climb, "grabbed": grabbed,
     "pole_swing": glide(20, (0, POLE_SWING), (0.5, POLE_SWING_MID), (1, POLE)),
+    "handstand_up": handstand_up, "handstand": handstand, "handstand_down": handstand_down, "handstand_jump": HANDSTAND_JUMP,
     "flutter": flutter, "tread": tread, "star": star_dance, "scratch": scratch_head, "sleep": sleep_sit,
     "tired": tired, "yawn": yawn, "wake_sitting": from_frame(wake_sitting, 6, 26), "wake_lying": wake_lying, "door_push": door_push, "door_pull": door_pull,
     "sit_down": sit_down, "lie_down": lie_down, "sleep_back": sleep_back, "panting": panting,
@@ -1190,9 +1250,9 @@ S = {
     "hold_jump": carrying(flow(10, (0, JUMP_PUSH), (4, JUMP_UP), (9, JUMP_APEX))), "hold_fall": carrying(fall),
     "hold_land": carrying(land), "hold_slide": carrying(slide), "hold_stand_up": carrying(glide(16, (0, CROUCH), (1, STAND))),
 }
-LENGTHS = {"AIR_KICK": 32, "DOUBLE_JUMP_RISE": 20, "DOUBLE_JUMP_FALL": 30, "WAKE_FROM_SLEEP": 26, "TIPTOE": 116}
+LENGTHS = {"HANDSTAND_IDLE": 52, "HANDSTAND_JUMP": 36, "AIR_KICK": 32, "DOUBLE_JUMP_RISE": 20, "DOUBLE_JUMP_FALL": 30, "WAKE_FROM_SLEEP": 26, "TIPTOE": 116}
 BACKWARD = {"RETURN_FROM_HANDSTAND": 17}
-LOOPING = {"pole_climb", "grabbed", "idle", "look_l", "look_r", "walk", "run", "tiptoe", "tiptoe_step", "crawl", "climb", "swim", "flutter", "tread", "fall",
+LOOPING = {"pole_climb", "handstand", "grabbed", "idle", "look_l", "look_r", "walk", "run", "tiptoe", "tiptoe_step", "crawl", "climb", "swim", "flutter", "tread", "fall",
            "sleep_back", "panting", "burn", "nimbus_lie", "fight_ready",
            "sleep", "shiver", "shocked", "push", "wave", "stuck_head", "stuck_legs", "hold_walk", "hold_run",
            "heavy_walk", "hold_fall", "wing", "nimbus_stand", "nimbus_ride", "nimbus_fly", "menu", "scratch", "slide", "superman"}
@@ -1258,8 +1318,8 @@ SLOTS = {
     "RETURN_STAR_APPROACH_DOOR": "walk", "CREDITS_WAVING": "wave", "CREDITS_RAISE_HAND": "wave",
     "CREDITS_PEACE_SIGN": "star", "FINAL_BOWSER_RAISE_HAND_SPIN": "star",
     "DYING_IN_QUICKSAND": "stuck_legs", "IDLE_IN_QUICKSAND": "stuck_legs", "MOVE_IN_QUICKSAND": "stuck_legs",
-    "HANDSTAND_IDLE": "stand", "HANDSTAND_LEFT": "walk", "HANDSTAND_RIGHT": "walk", "HANDSTAND_JUMP": "jump",
-    "START_HANDSTAND": "crouch_in", "RETURN_FROM_HANDSTAND": "crouch_out",
+    "HANDSTAND_IDLE": "handstand", "HANDSTAND_LEFT": "walk", "HANDSTAND_RIGHT": "walk", "HANDSTAND_JUMP": "handstand_jump",
+    "START_HANDSTAND": "handstand_up", "RETURN_FROM_HANDSTAND": "handstand_down",
     "START_TWIRL": "twirl_start", "TWIRL": "twirl", "TWIRL_LAND": "land",
     "JUMP_WITH_LIGHT_OBJ": "hold_jump", "FALL_WITH_LIGHT_OBJ": "hold_fall", "FALL_FROM_SLIDING_WITH_LIGHT_OBJ": "hold_fall",
     "JUMP_LAND_WITH_LIGHT_OBJ": "hold_land", "FALL_LAND_WITH_LIGHT_OBJ": "hold_land",
@@ -1280,6 +1340,7 @@ def slot_motion(name: str) -> str:
 
 
 ROOT_WALKS = (door_push, door_pull)
+ROOT_LIFTS = (handstand_up, handstand, handstand_down)
 
 
 def encode(name: str, motion, frames: int, loop: bool, backward: bool = False) -> str:
@@ -1303,13 +1364,17 @@ def encode(name: str, motion, frames: int, loop: bool, backward: bool = False) -
     walks = motion in ROOT_WALKS
     if walks:
         flags |= 8
+    lifts = motion in ROOT_LIFTS
+    if lifts:
+        flags |= 16
+    first = samples[-1 if backward else 0][1]
     if backward:
         flags |= 2
     yaws = [round(at(f).get("yaw", 0) * 65536 / 360) for f in range(frames)]
     turns = f"GOKU_CLIP_YAW['{name}'] = {{{','.join(map(str, yaws))}}}\n" if any(yaws) else ""
     return (f"do local v, i = {{{','.join(map(str, values))}}},\n    {{{','.join(map(str, index))}}}\n"
             f"smlua_anim_util_register_animation('{name}', {flags}, 0, {frames - 1 if backward else 0}, 0, {frames}, v, i)\n"
-            f"GOKU_ANIMS['{name}'] = true\nGOKU_CLIPS['{name}'] = {{v, i{', walks = true' if walks else ''}}} end\n{turns}")
+            f"GOKU_ANIMS['{name}'] = true\nGOKU_CLIPS['{name}'] = {{v, i{', walks = true' if walks else ''}{f', lifts = {first}' if lifts else ''}}} end\n{turns}")
 
 
 def kame_emitter(p):

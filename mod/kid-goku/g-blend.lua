@@ -17,7 +17,7 @@ local FRAMES = {
     tuck = 3, land = 4, flip = 3, backflip = 3, sideflip = 3, triple = 3, rock_in = 2, rock_out = 4, scissors_in = 2,
     scissors_out = 4, paper = 2, kick = 3, dive = 3, superman = 4, belly = 3, crouch = 4, crouch_in = 4, crouch_out = 5,
     crawl = 5, gp_start = 3, gp = 3, gp_land = 2, longjump = 3, kb_back = 2, kb_front = 2, kb_air_back = 2, kb_air_front = 2,
-    lying_back = 6, lying_front = 6, dying = 4, hang = 3, climb = 4, ledge_climb = 4, swim = 6, flutter = 6, tread = 8,
+    lying_back = 6, lying_front = 6, dying = 4, hang = 3, handstand_up = 3, handstand = 5, handstand_jump = 3, climb = 4, ledge_climb = 4, swim = 6, flutter = 6, tread = 8,
     star = 6, scratch = 8, sleep = 10, tired = 10, yawn = 8, sit_down = 8, lie_down = 8, sleep_back = 8, panting = 8, hips = 10,
     flex = 8, double_fall = 6, stomp = 3, burn = 3, turn = 3, sideflip_land = 3, nimbus_lie = 22, shiver = 8, shocked = 2, push = 5, slide = 4, slide_kick = 3, wave = 6, stuck_head = 3,
     stuck_legs = 3, swing = 4, throw = 3, pick_up = 4, hold = 6, hold_walk = 6, hold_run = 6, heavy = 6, heavy_walk = 6, wing = 6,
@@ -106,7 +106,12 @@ local function drawn_root(clip, c, frame)
     return channel(clip, c, frame)
 end
 
-local function begin(s, clip, frame, length, turned)
+local function height_before(s, clip, name)
+    if s.clip.lifts and not clip.lifts and not name:find("^goku_pole") then return 0 end
+    return drawn_root(s.clip, 1, s.frame)
+end
+
+local function begin(s, clip, name, frame, length, turned)
     local left = s.length > 0 and remaining(s) or 0
     for i = 1, #JOINTS do
         local joint = JOINTS[i]
@@ -139,7 +144,7 @@ local function begin(s, clip, frame, length, turned)
     end
     local rx, ry, rz = s.rx * left, s.ry * left, s.rz * left
     s.rx = drawn_root(s.clip, 0, s.frame) + rx - drawn_root(clip, 0, frame)
-    s.ry = drawn_root(s.clip, 1, s.frame) + ry - drawn_root(clip, 1, frame)
+    s.ry = height_before(s, clip, name) + ry - drawn_root(clip, 1, frame)
     s.rz = drawn_root(s.clip, 2, s.frame) + rz - drawn_root(clip, 2, frame)
     s.age, s.length = 0, length
 end
@@ -197,9 +202,9 @@ local function step(s, o)
         end
         local turned = (s.yaw - yaw + 0x8000) % 0x10000 - 0x8000
         if cut then
-            begin(s, clip, frame, max(frames_of[name], FRAMES_LEAVING[s.name] or 0), turned)
+            begin(s, clip, name, frame, max(frames_of[name], FRAMES_LEAVING[s.name] or 0), turned)
         elseif turned >= TURN_CUT or turned <= -TURN_CUT then
-            begin(s, clip, frame, TURN_FRAMES, turned)
+            begin(s, clip, name, frame, TURN_FRAMES, turned)
         end
     elseif not clip then
         s.length = 0
